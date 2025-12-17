@@ -1,0 +1,106 @@
+# Crea le ConfigMap 
+# kubectl create configmap iperf-server-script --from-file=scripts/stress-test-iperf-server.sh -n stress-test-unibo
+# kubectl create configmap iperf-client-script --from-file=scripts/stress-test-iperf-client.sh -n stress-test-unibo
+
+# Elimina precedenti DaemonSet esistenti e configmap
+# kubectl delete daemonset iperf-server-ds iperf-client-ds -n stress-test-unibo --ignore-not-found
+# kubectl delete configmap iperf-server-script -n stress-test-unibo
+# kubectl delete configmap iperf-client-script -n stress-test-unibo
+
+# Applica Manifest
+# kubectl apply -f stress-test-iperf.yaml 
+
+# Monitora i log
+# kubectl logs -n stress-test-unibo -l app=iperf-server -f
+# kubectl logs -n stress-test-unibo -l app=iperf-client -f 
+
+  
+
+# Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: iperf-server-service
+  namespace: stress-test-unibo
+spec:
+  selector:
+    app: iperf-server
+  ports:
+  - port: 5201
+    targetPort: 5201
+    protocol: TCP
+  type: ClusterIP
+---
+# Server iperf
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: iperf-server-ds
+  namespace: stress-test-unibo
+spec:
+  selector:
+    matchLabels:
+      app: iperf-server
+  template:
+    metadata:
+      labels:
+        app: iperf-server
+    spec:
+      containers:
+      - name: iperf-server
+        image: ubuntu:22.04
+        command: ["/bin/bash", "/scripts/stress-test-iperf-server.sh"]
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        ports:
+        - containerPort: 5201
+        volumeMounts:
+        - name: script-volume
+          mountPath: /scripts
+      volumes:
+      - name: script-volume
+        configMap:
+          name: iperf-server-script
+          defaultMode: 0755
+      tolerations:
+      - effect: NoSchedule
+        operator: Exists
+---
+# Client iperf
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: iperf-client-ds
+  namespace: stress-test-unibo
+spec:
+  selector:
+    matchLabels:
+      app: iperf-client
+  template:
+    metadata:
+      labels:
+        app: iperf-client
+    spec:
+      containers:
+      - name: iperf-client
+        image: ubuntu:22.04
+        command: ["/bin/bash", "/scripts/stress-test-iperf-client.sh"]
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        volumeMounts:
+        - name: script-volume
+          mountPath: /scripts
+      volumes:
+      - name: script-volume
+        configMap:
+          name: iperf-client-script
+          defaultMode: 0755
+      tolerations:
+      - effect: NoSchedule
+        operator: Exists

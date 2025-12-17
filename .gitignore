@@ -1,0 +1,6 @@
+.idea
+recommendation-service/node_modules
+recommendation-service/utils/scheduling.txt
+recommendation-service/.env
+refactor-recommendation-service/node_modules
+refactor-recommendation-service/.env
